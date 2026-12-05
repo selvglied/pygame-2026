@@ -23,6 +23,7 @@ mouse_coord_2 = None
 onGround = False
 drawRect = False
 mousePreview = False
+buildMode = False
 
 rectList = []
 
@@ -38,6 +39,8 @@ while running:
                 player_velocity[0] -= player_movespeed
             if event.key == pygame.K_d:
                 player_velocity[0] += player_movespeed
+            if event.key == pygame.K_g:
+                buildMode = not buildMode
         if event.type == pygame.MOUSEBUTTONDOWN:
             mouse_coord_1 = event.pos
         if event.type == pygame.MOUSEBUTTONUP:
@@ -57,6 +60,7 @@ while running:
             # player_velocity,
             # onGround,
             maxheight,
+            buildMode,
         ]
     ), False, 'White')
     debug_rect = debug_text.get_rect()
