@@ -16,9 +16,10 @@ player_gravity = 1
 player_jumpheight = 130 
 player_jumpforce = math.sqrt(2 * player_gravity * player_jumpheight)
 player_movespeed = 7
+player_lastposition = None
 maxheight = 0
 
-cameraborder = pygame.math.Vector2(100,0)
+cameraborder = pygame.math.Vector2(width//3//2,0)
 
 mouse_coord_1 = None
 mouse_coord_2 = None
@@ -27,8 +28,12 @@ onGround = False
 drawRect = False
 mousePreview = False
 buildMode = False
+buildHazard = False
+buildPreview = False
+loadPosition = False
 
-rectList = []
+platformList = []
+hazardList = []
 
 running = True
 while running:
@@ -44,14 +49,29 @@ while running:
                 player_velocity[0] += player_movespeed
             if event.key == pygame.K_g:
                 buildMode = not buildMode
+                if buildMode:
+                    buildHazard = False 
             if event.key == pygame.K_z:
-                if buildMode and rectList:
-                    rectList.pop(-1)
+                if buildMode and platformList:
+                    platformList.pop(-1)
+            if event.key == pygame.K_x:
+                if buildMode and hazardList:
+                    hazardList.pop(-1)
+            if event.key == pygame.K_h:
+                if buildMode:
+                    buildHazard = not buildHazard
+            if event.key == pygame.K_s:
+                player_lastposition = player_rect.center
+            if event.key == pygame.K_e:
+                loadPosition = True
         if buildMode:
+            if event.type == pygame.MOUSEMOTION:
+                mouse_coord_2 = event.pos
             if event.type == pygame.MOUSEBUTTONDOWN:
+                buildPreview = True
                 mouse_coord_1 = event.pos
             if event.type == pygame.MOUSEBUTTONUP:
-                mouse_coord_2 = event.pos
+                buildPreview = False
                 if mouse_coord_2 != mouse_coord_1:
                     drawRect = True
         if event.type == pygame.KEYUP:
@@ -61,34 +81,52 @@ while running:
                 player_velocity[0] -= player_movespeed
     screen.fill('Black')
     
-    # Debug print
     debug_text = default_font.render(str(
         [
             # player_velocity,
             # onGround,
             # maxheight,
             buildMode,
+            buildHazard,
+            mouse_coord_2,
         ]
     ), False, 'White')
     debug_rect = debug_text.get_rect()
     debug_rect.midbottom = (width//2,height//2)
     screen.blit(debug_text,debug_rect)
 
+    if buildMode:
+        pass
+
+    if buildPreview:
+        pointlist = [
+            (mouse_coord_1[0],mouse_coord_1[1]),
+            (mouse_coord_1[0],mouse_coord_2[1]),
+            (mouse_coord_2[0],mouse_coord_2[1]),
+            (mouse_coord_2[0],mouse_coord_1[1]),
+        ]
+        for i in range(-1,3):
+            pygame.draw.line(screen,'white',pointlist[i],pointlist[i+1])
+
     if drawRect:
         mouse_coord_1, mouse_coord_2 = (min(mouse_coord_1[0],mouse_coord_2[0]),min(mouse_coord_1[1],mouse_coord_2[1])), (max(mouse_coord_1[0],mouse_coord_2[0]),max(mouse_coord_1[1],mouse_coord_2[1]))
         mouse_coord_2 = (mouse_coord_2[0]-mouse_coord_1[0], mouse_coord_2[1]-mouse_coord_1[1])
-        rectList.append(pygame.Rect(mouse_coord_1,mouse_coord_2))
+        if buildHazard:
+            hazardList.append(pygame.Rect(mouse_coord_1,mouse_coord_2))
+        else:
+            platformList.append(pygame.Rect(mouse_coord_1,mouse_coord_2))
         drawRect = False
-
     
-    for rect in rectList:
+    for rect in platformList:
+        pygame.draw.rect(screen, 'Green', rect)
+
+    for rect in hazardList:
         pygame.draw.rect(screen, 'Red', rect)
 
-    # Player
     player_velocity[1] += player_gravity
     pygame.draw.rect(screen, 'Blue', player_rect)
     player_rect.x += player_velocity[0]
-    for rect in rectList:
+    for rect in platformList:
         if player_rect.colliderect(rect):
             if player_velocity[0] > 0:
                 player_rect.right = rect.left
@@ -96,7 +134,7 @@ while running:
                 player_rect.left = rect.right
     player_rect.y += round(player_velocity[1])
     onGround = False
-    for rect in rectList:
+    for rect in platformList:
         if player_rect.colliderect(rect):
             if player_velocity[1] > 0:
                 player_rect.bottom = rect.top
@@ -105,8 +143,15 @@ while running:
                 player_rect.top = rect.bottom
             player_velocity[1] = 0
     if player_rect.bottom > height: player_rect.bottom, player_velocity[1], onGround = height, 0, True
-    if player_rect.left < 0: player_rect.left = 0
-    if player_rect.right > width: player_rect.right = width
+    if player_lastposition:
+        for rect in hazardList:
+            if player_rect.colliderect(rect):
+                player_rect.center = player_lastposition
+            
+
+    if loadPosition and player_lastposition:
+        player_rect.center = player_lastposition
+        loadPosition = False
 
     camera_delta_x = player_rect.x - width/2
     if abs(camera_delta_x) > cameraborder.x:
@@ -117,8 +162,11 @@ while running:
         
         if mouse_coord_1:
             mouse_coord_1 = (mouse_coord_1[0]-camera_delta_x,mouse_coord_1[1])
-        for rect in rectList+[player_rect]:
+        if player_lastposition:
+            player_lastposition = (player_lastposition[0]-camera_delta_x,player_lastposition[1])
+        for rect in platformList+[player_rect]+hazardList:
             rect.x -= camera_delta_x
+        
 
     maxheight = max(maxheight,height-player_rect.bottom)
 
